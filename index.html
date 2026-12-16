@@ -129,15 +129,25 @@ let me="";try{me=localStorage.getItem("trip-split:me")||""}catch(e){}
 
 if(!REMOTE){try{const r=localStorage.getItem(LK);if(r)S=JSON.parse(r)}catch(e){}}
 const saveLocal=()=>{try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}};
-const url=p=>`${FIREBASE_URL.replace(/\/$/,"")}/trips/${code}/${p}.json`;
+const url=p=>`${FIREBASE_URL.replace(/\/$/,"")}/trips/${code}${p?"/"+p:""}.json`;
 async function api(method,path,body){
   const r=await fetch(url(path),{method,body:body===undefined?undefined:JSON.stringify(body)});
   if(!r.ok)throw new Error(r.status);return r.json();
 }
+let migrated=false;
 async function pull(){
   if(!REMOTE)return;
   try{
-    const d=(await api("GET",""))||{};
+    let d=(await api("GET",""))||{};
+    if(!migrated){migrated=true;
+      /* Data added on this device before sharing was on moves into the shared trip */
+      try{const l=JSON.parse(localStorage.getItem(LK)||"null");
+        if(l&&!d.people&&!d.expenses&&((l.people||[]).length||(l.expenses||[]).length)){
+          const o={base:l.base||"EUR",rates:l.rates||{},people:{},expenses:{}};
+          (l.people||[]).forEach(p=>o.people[clean(p)]=true);
+          (l.expenses||[]).forEach(e=>{const {id,...r}=e;o.expenses["e"+(r.t||id)]=r});
+          await api("PUT","",o);d=o}
+      }catch(e){}}
     S={base:d.base||"EUR",people:Object.keys(d.people||{}),rates:d.rates||{},
       expenses:Object.entries(d.expenses||{}).map(([id,e])=>({...e,id,split:Array.isArray(e.split)?e.split:Object.values(e.split||{})})).sort((a,b)=>(a.t||0)-(b.t||0))};
     $("status").textContent="Synced";
@@ -154,7 +164,7 @@ const codes=()=>[S.base,...Object.keys(S.rates).filter(c=>c!==S.base)];
 const toBase=(a,c)=>c===S.base?a:a*(S.rates[c]||0);
 
 function render(){
-  $("status").textContent=$("status").textContent||(REMOTE?"":"This device only");
+  if(!REMOTE){$("status").textContent="Not shared: FIREBASE_URL is empty";$("status").style.color="var(--bad)"}
   $("base").value=S.base;$("base").disabled=S.expenses.length>0;
   $("people").innerHTML=S.people.map(p=>`<span class="chip">${esc(p)}<button data-p="${esc(p)}" aria-label="Remove ${esc(p)}">×</button></span>`).join("")||'<span class="empty">No travelers yet.</span>';
   $("curs").innerHTML=Object.keys(S.rates).map(c=>`<span class="chip">1 ${esc(c)} = ${S.rates[c]} ${esc(S.base)}<button data-c="${esc(c)}" aria-label="Remove ${esc(c)}">×</button></span>`).join("");
