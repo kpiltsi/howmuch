@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trip split</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#e9f0f3;--panel:#fff;--ink:#12263a;--mute:#5d7285;--line:#d3dee5;--sea:#17708c;--sea-ink:#fff;--amber:#f0a73a;--bad:#b3392f;--good:#1f7a4d}
+@media (prefers-color-scheme:dark){:root{--bg:#0c1822;--panel:#142533;--ink:#e6eef3;--mute:#8ea5b5;--line:#25394a;--sea:#4fb3d1;--sea-ink:#06202b;--amber:#f0b556;--bad:#ff8a7d;--good:#6fd6a0}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:12px 10px 40px}
+header{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+h1{font-size:1.25rem;margin:0;flex:1;font-weight:800}
+#status{font-size:.75rem;color:var(--mute)}
+section,details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 8px}
+h2,summary{font-size:.95rem;font-weight:700;margin:0 0 6px}
+summary{cursor:pointer;margin:0}
+details[open] summary{margin-bottom:8px}
+label{display:block;font-size:.75rem;color:var(--mute);margin:0 0 2px}
+input,select,button{font:inherit;color:inherit}
+input,select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);min-width:0}
+:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);padding:6px 10px;border-radius:6px}
+button.main{background:var(--sea);color:var(--sea-ink);border-color:var(--sea);font-weight:600}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.row{display:flex;gap:6px;align-items:end;margin-bottom:6px}
+.row>div{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.chip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;padding:1px 2px 1px 9px;font-size:.85rem}
+.chip button{border:0;background:none;padding:0 6px;color:var(--mute)}
+.who{display:flex;flex-wrap:wrap;gap:2px 12px;margin:2px 0 6px}
+.who label{display:flex;align-items:center;gap:4px;color:var(--ink);font-size:.9rem;margin:0}
+.who input{width:auto}
+.bal{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--line)}
+.pos{color:var(--good);font-weight:600}.neg{color:var(--bad);font-weight:600}
+.pay{background:var(--amber);color:#12263a;border-radius:6px;padding:5px 8px;margin:4px 0 0;font-weight:600}
+.exp{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.exp:last-child,.bal:last-of-type{border:0}
+.exp .m{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.exp small{color:var(--mute)}
+.exp button{border:0;background:none;color:var(--mute);padding:0 6px}
+.cat{display:flex;align-items:center;gap:8px;margin:2px 0}
+.cat .t{flex:0 0 80px}.cat i{display:block;height:8px;border-radius:4px;background:var(--sea)}
+.cat .bar{flex:1}
+.empty{color:var(--mute);margin:0}
+.total{font-size:1.2rem;font-weight:800;margin-bottom:2px}
+@media (max-width:520px){.g4{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Trip split</h1>
+  <span id="status"></span>
+  <button id="share">Copy invite link</button>
+</header>
+
+<details id="setup">
+  <summary>Trip setup: travelers and currencies</summary>
+  <div class="row">
+    <div><label for="pn">Add traveler</label><input id="pn" placeholder="Name"></div>
+    <button id="addP">Add</button>
+  </div>
+  <div class="chips" id="people"></div>
+  <div class="row" style="margin-top:8px">
+    <div><label for="base">Base currency</label><input id="base" maxlength="5"></div>
+    <div><label for="cc">Other currency</label><input id="cc" maxlength="5" placeholder="RON"></div>
+    <div><label for="cr">1 unit = ? base</label><input id="cr" type="number" step="any" min="0" placeholder="0.20"></div>
+    <button id="addC">Add</button>
+  </div>
+  <div class="chips" id="curs"></div>
+</details>
+
+<section>
+  <div class="g4">
+    <div><label for="payer">Who paid</label><select id="payer"></select></div>
+    <div><label for="amt">Amount</label><input id="amt" type="number" step="any" min="0" inputmode="decimal"></div>
+    <div><label for="cur">Currency</label><select id="cur"></select></div>
+    <div><label for="cat">Category</label><select id="cat"></select></div>
+  </div>
+  <div class="row" style="margin-top:6px">
+    <div><label for="note">Note (optional)</label><input id="note"></div>
+    <button class="main" id="addE">Add expense</button>
+  </div>
+  <label>Split between</label>
+  <div class="who" id="split"></div>
+  <div id="err" class="neg" role="alert"></div>
+</section>
+
+<section><h2>Who owes whom</h2><div id="settle"></div></section>
+<details><summary>Spending by category</summary><div id="cats"></div></details>
+<section><h2>Expenses</h2><div id="list"></div></section>
+</main>
+
+<script>
+/* Paste your Firebase Realtime Database URL here to share a trip between phones.
+   Example: "https://my-trip-default-rtdb.europe-west1.firebasedatabase.app"
+   Leave empty to run in single-device mode. */
+const FIREBASE_URL="https://howmuch-ab263-default-rtdb.europe-west1.firebasedatabase.app/";
+
+const CATS=["Food","Lodging","Transport","Activities","Shopping","Other"];
+const REMOTE=!!FIREBASE_URL;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const money=n=>(Math.round(n*100)/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const clean=s=>s.replace(/[.$#\[\]\/]/g,"_").trim();
+
+let code=(location.hash.match(/trip=([\w-]+)/)||[])[1];
+if(!code){code=Math.random().toString(36).slice(2,8)+Math.random().toString(36).slice(2,5);history.replaceState(null,"","#trip="+code)}
+let S={base:"EUR",people:[],rates:{},expenses:[]},last="";
+const LK="trip-split:"+code;
+let me="";try{me=localStorage.getItem("trip-split:me")||""}catch(e){}
+
+if(!REMOTE){try{const r=localStorage.getItem(LK);if(r)S=JSON.parse(r)}catch(e){}}
+const saveLocal=()=>{try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}};
+const url=p=>`${FIREBASE_URL.replace(/\/$/,"")}/trips/${code}/${p}.json`;
+async function api(method,path,body){
+  const r=await fetch(url(path),{method,body:body===undefined?undefined:JSON.stringify(body)});
+  if(!r.ok)throw new Error(r.status);return r.json();
+}
+async function pull(){
+  if(!REMOTE)return;
+  try{
+    const d=(await api("GET",""))||{};
+    S={base:d.base||"EUR",people:Object.keys(d.people||{}),rates:d.rates||{},
+      expenses:Object.entries(d.expenses||{}).map(([id,e])=>({...e,id,split:Array.isArray(e.split)?e.split:Object.values(e.split||{})})).sort((a,b)=>(a.t||0)-(b.t||0))};
+    $("status").textContent="Synced";
+    const j=JSON.stringify(S);if(j!==last){last=j;render()}
+  }catch(e){$("status").textContent="Offline, retrying"}
+}
+async function act(remote,local){
+  try{
+    if(REMOTE){await remote();await pull()}else{local();saveLocal();render()}
+  }catch(e){$("err").textContent="Could not save. Check your connection and database rules."}
+}
+
+const codes=()=>[S.base,...Object.keys(S.rates).filter(c=>c!==S.base)];
+const toBase=(a,c)=>c===S.base?a:a*(S.rates[c]||0);
+
+function render(){
+  $("status").textContent=$("status").textContent||(REMOTE?"":"This device only");
+  $("base").value=S.base;$("base").disabled=S.expenses.length>0;
+  $("people").innerHTML=S.people.map(p=>`<span class="chip">${esc(p)}<button data-p="${esc(p)}" aria-label="Remove ${esc(p)}">×</button></span>`).join("")||'<span class="empty">No travelers yet.</span>';
+  $("curs").innerHTML=Object.keys(S.rates).map(c=>`<span class="chip">1 ${esc(c)} = ${S.rates[c]} ${esc(S.base)}<button data-c="${esc(c)}" aria-label="Remove ${esc(c)}">×</button></span>`).join("");
+  const pv=$("payer").value||me,cv=$("cur").value,tv=$("cat").value;
+  $("payer").innerHTML=S.people.map(p=>`<option>${esc(p)}</option>`).join("");
+  $("cur").innerHTML=codes().map(c=>`<option>${esc(c)}</option>`).join("");
+  $("cat").innerHTML=CATS.map(c=>`<option>${c}</option>`).join("");
+  if(S.people.includes(pv))$("payer").value=pv;if(codes().includes(cv))$("cur").value=cv;if(tv)$("cat").value=tv;
+  const on=new Set([...document.querySelectorAll("#split input:checked")].map(i=>i.value));
+  const seen=new Set([...document.querySelectorAll("#split input")].map(i=>i.value));
+  $("split").innerHTML=S.people.map(p=>`<label><input type="checkbox" value="${esc(p)}" ${on.has(p)||!seen.has(p)?"checked":""}>${esc(p)}</label>`).join("");
+  if(!S.people.length)$("setup").open=true;
+  summary();
+}
+
+function summary(){
+  const bal={};S.people.forEach(p=>bal[p]=0);
+  const cats={};let total=0;
+  S.expenses.forEach(e=>{
+    const b=toBase(e.amount,e.currency);total+=b;cats[e.category]=(cats[e.category]||0)+b;
+    const sh=e.split.filter(p=>p in bal);if(!sh.length)return;
+    if(e.payer in bal)bal[e.payer]+=b;
+    sh.forEach(p=>bal[p]-=b/sh.length);
+  });
+  const B=S.base;
+  const cr=Object.entries(bal).filter(([,v])=>v>0.005).sort((a,b)=>b[1]-a[1]);
+  const db=Object.entries(bal).filter(([,v])=>v<-0.005).map(([p,v])=>[p,-v]).sort((a,b)=>b[1]-a[1]);
+  const pays=[];let i=0,j=0;
+  while(i<db.length&&j<cr.length){const m=Math.min(db[i][1],cr[j][1]);pays.push(`${db[i][0]} pays ${cr[j][0]} ${money(m)} ${B}`);db[i][1]-=m;cr[j][1]-=m;if(db[i][1]<.005)i++;if(cr[j][1]<.005)j++}
+  let h=`<div class="total">${money(total)} ${esc(B)} <small style="font-weight:400;color:var(--mute)">total</small></div>`;
+  h+=S.people.map(p=>`<div class="bal"><span>${esc(p)}</span><span class="${bal[p]>=0?"pos":"neg"}">${bal[p]>=0?"gets back":"owes"} ${money(Math.abs(bal[p]))} ${esc(B)}</span></div>`).join("");
+  h+=pays.length?pays.map(t=>`<div class="pay">${esc(t)}</div>`).join(""):`<p class="empty" style="margin-top:4px">${S.expenses.length?"Everyone is settled up.":"Add an expense to see balances."}</p>`;
+  $("settle").innerHTML=h;
+  const mx=Math.max(0,...Object.values(cats));
+  $("cats").innerHTML=Object.keys(cats).length?Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="cat"><span class="t">${esc(c)}</span><span class="bar"><i style="width:${Math.max(3,v/mx*100)}%"></i></span><span>${money(v)}</span></div>`).join(""):'<p class="empty">No spending yet.</p>';
+  $("list").innerHTML=S.expenses.length?[...S.expenses].reverse().map(e=>`<div class="exp"><span class="m"><strong>${esc(e.payer)}</strong> ${money(e.amount)} ${esc(e.currency)} <small>${esc(e.category)}${e.note?" · "+esc(e.note):""}${e.split.length<S.people.length?" · for "+esc(e.split.join(", ")):""}</small></span><button data-e="${esc(e.id)}" aria-label="Delete expense">Delete</button></div>`).join(""):'<p class="empty">No expenses yet.</p>';
+}
+
+$("addP").onclick=()=>{const n=clean($("pn").value);if(!n||S.people.includes(n))return;$("pn").value="";
+  act(()=>api("PUT","people/"+encodeURIComponent(n),true),()=>S.people.push(n))};
+$("pn").onkeydown=e=>{if(e.key==="Enter")$("addP").click()};
+$("people").onclick=e=>{const p=e.target.dataset.p;if(!p)return;
+  if(S.expenses.some(x=>x.payer===p||x.split.includes(p))){$("err").textContent=`${p} is in existing expenses. Delete those first.`;return}
+  $("err").textContent="";act(()=>api("DELETE","people/"+encodeURIComponent(p)),()=>S.people.splice(S.people.indexOf(p),1))};
+$("base").onchange=()=>{const n=$("base").value.trim().toUpperCase();if(!n||n===S.base)return;
+  act(()=>api("PUT","base",n),()=>{S.base=n;delete S.rates[n]})};
+$("addC").onclick=()=>{const c=$("cc").value.trim().toUpperCase(),r=parseFloat($("cr").value);
+  if(!c||!(r>0)||c===S.base)return;$("cc").value="";$("cr").value="";
+  act(()=>api("PUT","rates/"+encodeURIComponent(c),r),()=>S.rates[c]=r)};
+$("curs").onclick=e=>{const c=e.target.dataset.c;if(!c)return;
+  if(S.expenses.some(x=>x.currency===c)){$("err").textContent=`${c} is in existing expenses. Delete those first.`;return}
+  $("err").textContent="";act(()=>api("DELETE","rates/"+encodeURIComponent(c)),()=>delete S.rates[c])};
+$("payer").onchange=()=>{me=$("payer").value;try{localStorage.setItem("trip-split:me",me)}catch(e){}};
+$("addE").onclick=()=>{
+  const amount=parseFloat($("amt").value),split=[...document.querySelectorAll("#split input:checked")].map(i=>i.value),cur=$("cur").value;
+  if(!S.people.length){$("err").textContent="Add travelers first.";return}
+  if(!(amount>0)){$("err").textContent="Enter an amount greater than 0.";return}
+  if(!split.length){$("err").textContent="Pick at least one person to split between.";return}
+  if(cur!==S.base&&!(S.rates[cur]>0)){$("err").textContent="Set a rate for this currency first.";return}
+  $("err").textContent="";
+  const e={payer:$("payer").value,amount,currency:cur,category:$("cat").value,note:$("note").value.trim(),split,t:Date.now()};
+  $("amt").value="";$("note").value="";
+  act(()=>api("POST","expenses",e),()=>S.expenses.push({...e,id:String(e.t)}))};
+$("list").onclick=e=>{const id=e.target.dataset.e;if(!id)return;
+  act(()=>api("DELETE","expenses/"+encodeURIComponent(id)),()=>S.expenses=S.expenses.filter(x=>x.id!==id))};
+$("share").onclick=async()=>{
+  try{await navigator.clipboard.writeText(location.href);$("share").textContent="Copied"}
+  catch(e){$("share").textContent="Copy the address bar link"}
+  setTimeout(()=>$("share").textContent="Copy invite link",2000)};
+
+render();pull();
+if(REMOTE){setInterval(()=>{if(!document.hidden)pull()},5000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()})}
+</script>
+</body>
+</html>
