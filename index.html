@@ -97,9 +97,24 @@ button.main{background:var(--sea);color:var(--sea-ink);border-color:var(--sea);f
 /* Paste your Firebase Realtime Database URL here to share a trip between phones.
    Example: "https://my-trip-default-rtdb.europe-west1.firebasedatabase.app"
    Leave empty to run in single-device mode. */
-const FIREBASE_URL="https://howmuch-ab263-default-rtdb.europe-west1.firebasedatabase.app/";
+const FIREBASE_URL="";
 
 const CATS=["Food","Lodging","Transport","Activities","Shopping","Other"];
+/* Words in the note that pick a category automatically. Add your own words here. */
+const KW={
+  Transport:["uber","bolt","lyft","taxi","cab","grab","train","bus","coach","metro","subway","tram","ferry","boat","flight","plane","airline","airport","shuttle","transfer","fuel","gas","petrol","diesel","parking","toll","car rental","rental car","rent a car","scooter","bike rental","tuk tuk","railway","rail pass","gondola","limo","ride"],
+  Lodging:["hotel","hostel","airbnb","bnb","b&b","apartment","accommodation","lodging","motel","resort","villa","guesthouse","guest house","inn","room","camping","campsite","cabin","stay","night","check-in","booking.com"],
+  Food:["restaurant","dinner","lunch","breakfast","brunch","coffee","cafe","café","bar","pub","beer","wine","drink","cocktail","pizza","burger","sushi","kebab","grocery","groceries","supermarket","snack","bakery","ice cream","gelato","food","meal","takeaway","takeout","brewery","uber eats","glovo","wolt","deliveroo","tip"],
+  Activities:["museum","tour","excursion","concert","show","theatre","theater","opera","park","zoo","aquarium","beach","ski","lift pass","diving","snorkeling","snorkelling","hike","hiking","spa","cinema","movie","club","festival","boat trip","entrance","admission","safari","surf","kayak","rafting","casino","gallery","castle"],
+  Shopping:["souvenir","gift","present","shopping","shop","clothes","shoes","mall","market","store","boutique","jacket","bag"],
+  Other:["sim","esim","insurance","visa","laundry","atm","fee","pharmacy","medicine","doctor","charger","luggage","baggage"]
+};
+const KWRE=Object.fromEntries(Object.entries(KW).map(([c,w])=>[c,new RegExp("(?:^|[^a-z])(?:"+w.map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).sort((a,b)=>b.length-a.length).join("|")+")(?:s|es)?(?![a-z])","i")]));
+function guess(t){let best=null,pos=1e9,len=0;
+  for(const c in KWRE){const m=KWRE[c].exec(t);if(!m)continue;
+    if(m.index<pos||(m.index===pos&&m[0].length>len)){pos=m.index;len=m[0].length;best=c}}
+  return best}
+let catTouched=false;
 const REMOTE=!!FIREBASE_URL;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -192,6 +207,8 @@ $("addC").onclick=()=>{const c=$("cc").value.trim().toUpperCase(),r=parseFloat($
 $("curs").onclick=e=>{const c=e.target.dataset.c;if(!c)return;
   if(S.expenses.some(x=>x.currency===c)){$("err").textContent=`${c} is in existing expenses. Delete those first.`;return}
   $("err").textContent="";act(()=>api("DELETE","rates/"+encodeURIComponent(c)),()=>delete S.rates[c])};
+$("cat").onchange=()=>{catTouched=true};
+$("note").oninput=()=>{if(catTouched)return;const g=guess($("note").value);if(g)$("cat").value=g};
 $("payer").onchange=()=>{me=$("payer").value;try{localStorage.setItem("trip-split:me",me)}catch(e){}};
 $("addE").onclick=()=>{
   const amount=parseFloat($("amt").value),split=[...document.querySelectorAll("#split input:checked")].map(i=>i.value),cur=$("cur").value;
@@ -201,7 +218,7 @@ $("addE").onclick=()=>{
   if(cur!==S.base&&!(S.rates[cur]>0)){$("err").textContent="Set a rate for this currency first.";return}
   $("err").textContent="";
   const e={payer:$("payer").value,amount,currency:cur,category:$("cat").value,note:$("note").value.trim(),split,t:Date.now()};
-  $("amt").value="";$("note").value="";
+  $("amt").value="";$("note").value="";catTouched=false;
   act(()=>api("POST","expenses",e),()=>S.expenses.push({...e,id:String(e.t)}))};
 $("list").onclick=e=>{const id=e.target.dataset.e;if(!id)return;
   act(()=>api("DELETE","expenses/"+encodeURIComponent(id)),()=>S.expenses=S.expenses.filter(x=>x.id!==id))};
